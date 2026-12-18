@@ -141,9 +141,14 @@ public class Query<TSource> : IQuery<TSource>
     {
         RequiredArgument.NotNull(concreteTypeQuery, nameof(concreteTypeQuery));
 
-        // Ensure we also select the __typename polymorphic discriminator key, which is required for deserializing interface cases
-        if (!concreteTypeQuery.SelectList.Contains(PolymorphicDiscriminatorKey))
-            SelectList.Add(concreteTypeQuery.AddField(PolymorphicDiscriminatorKey));
+        // System.Text.Json requires __typename first. Inline fragments share their parent's selection set.
+        var isInlineFragment = concreteTypeQuery.QueryName.StartsWith("...", StringComparison.Ordinal);
+        var fields = isInlineFragment ? SelectList : concreteTypeQuery.SelectList;
+        fields.Remove(PolymorphicDiscriminatorKey);
+        fields.Insert(0, PolymorphicDiscriminatorKey);
+
+        if (concreteTypeQuery.SelectList.Count > 0)
+            SelectList.Add(concreteTypeQuery);
 
         return this;
     }

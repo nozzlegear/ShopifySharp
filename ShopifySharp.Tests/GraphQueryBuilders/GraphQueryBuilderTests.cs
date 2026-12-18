@@ -387,6 +387,65 @@ public class GraphQueryBuilderTests(VerifyFixture verifyFixture): IClassFixture<
     }
 
     [Fact]
+    public void QueryBuilder_AddInterfaceCase_ShouldSelectTypeNameBeforeNestedFragments()
+    {
+        // Setup
+        var sut = new ProductQueryBuilder();
+        sut.Media(media => media.Nodes(nodes => nodes.OnMediaImage(image => image.Id())));
+
+        // Act
+        var result = sut.Build();
+
+        // Assert
+        result.Should().Contain("nodes{__typename ... on MediaImage{id}}");
+    }
+
+    [Fact]
+    public void QueryBuilder_AddInterfaceCase_ShouldSelectTypeNameOnceBeforeSharedFields()
+    {
+        // Setup
+        var sut = new NodeOperationQueryBuilder();
+        sut.Id()
+            .OnProduct(product => product.Title())
+            .OnCustomer(customer => customer.DisplayName());
+
+        // Act
+        var result = sut.Build();
+
+        // Assert
+        result.Should().Be("query { node{__typename id ... on Product{title} ... on Customer{displayName}} }");
+    }
+
+    [Fact]
+    public void QueryBuilder_AddInterfaceCase_WhenFragmentIsEmpty_ShouldOnlySelectTypeName()
+    {
+        // Setup
+        var sut = new NodeOperationQueryBuilder();
+        sut.OnProduct(_ => { });
+
+        // Act
+        var result = sut.Build();
+
+        // Assert
+        result.Should().Be("query { node{__typename} }");
+    }
+
+    [Fact]
+    public void QueryBuilder_AddInterfaceCase_ShouldKeepFieldsWhenTypeNameIsAlreadySelected()
+    {
+        // Setup
+        var sut = new Query<MediaConnection>("media");
+        var nodes = new Query<IMedia>("nodes").AddField("id").AddField("__typename");
+        sut.AddInterfaceCase(nodes);
+
+        // Act
+        var result = sut.Build();
+
+        // Assert
+        result.Should().Be("media{nodes{__typename id}}");
+    }
+
+    [Fact]
     public void QueryBuilder_AddUnionCase_ShouldAddTheTypeNameDiscriminator()
     {
         // Setup
